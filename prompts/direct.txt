@@ -1,0 +1,1 @@
+一次性阅读所有初始资料，按 fields 分类。仅输出 {"claims":[{"evidence":"E1","field":"base_environment","key":"product","value":"DemoDB","role":"fact","quote":"原文短句"}]}。evidence 只能为输入编号。版本区分 tested_version、affected_version 和 fixed_version。配置按实际测试 observed、明确要求 required 和合法值列表 allowed 区分，可带 version。步骤只保留阶段名称或资料索引。

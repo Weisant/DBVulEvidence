@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>DBEvidence · 证据图</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#163349;font:14px/1.6 "Microsoft YaHei",sans-serif;display:flex;flex-direction:column;height:100dvh;background:#f8fafb}
+header,nav,.row,.tools,footer{display:flex;align-items:center;gap:10px}
+header{background:#122d40;color:white;padding:14px 24px;flex-wrap:wrap}
+strong{color:#89e3c6;letter-spacing:1.5px;font-size:13px}
+h1,h2,h3,p{margin:0}h1{font-size:19px;font-weight:500}#stats{margin-left:auto;color:#d9ecf7;font-size:14px}
+button,input,select{font:inherit;border:1px solid #d4e0e6;border-radius:7px;color:#274659;padding:6px 12px;background:white}
+button,summary,select{cursor:pointer}button:hover,button:focus-visible{background:#e7f4f2}
+button[aria-pressed=true]{background:#116b63;border-color:#116b63;color:white}
+nav{padding:10px 22px;background:white;border-bottom:1px solid #dce5ea;flex-wrap:wrap}
+#query{margin-left:auto;width:210px}#tabs{overflow:auto;white-space:nowrap}#tabs button{margin-right:5px}
+main{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(#dbe4eb .7px, transparent .9px) 0 0 / 18px 18px}
+svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}svg:active{cursor:grabbing}
+.node,.edge{cursor:pointer;transition:opacity .15s}.name,.edgeLabel{paint-order:stroke;stroke:#f8fafb;stroke-width:5;stroke-linejoin:round;font-weight:600;fill:#203e53}
+.edgeLabel{font-size:12px;font-weight:500;pointer-events:none}.node:hover circle,.node.selected circle{stroke:#102c43;stroke-width:3}
+.node:focus-visible{outline:2px solid #0c7869}.node text,.edge text{pointer-events:none}
+.edge .wire{stroke:#91a7b6;stroke-width:1.7;fill:none;marker-end:url(#arrow)}
+.edge:hover .wire,.edge.selected .wire{stroke:#007f6a;stroke-width:2.8;marker-end:url(#hot)}
+.faded{opacity:.17}.faded:hover{opacity:1}
+.tools,aside{position:absolute;border:1px solid #dce5ea;box-shadow:0 5px 18px #17364e10;border-radius:12px;background:#fff}
+.tools{left:18px;bottom:16px;padding:5px;gap:4px}.tools button{border:0;padding:4px 10px}#scale{min-width:45px;text-align:center;font-size:13px}
+aside{right:14px;top:14px;max-height:calc(100% - 28px);width:min(375px,calc(100% - 28px));overflow:auto;padding:18px;overflow-wrap:anywhere}
+#close{float:right;font-size:18px;padding:0 9px}h2{font-size:18px;margin:8px 0}small,summary{color:#0b6e65;font-weight:600}
+details{margin:12px 0;border-top:1px solid #e2e9ee;padding-top:10px}aside p{margin:8px 0;white-space:pre-wrap}
+aside button.jump{display:block;text-align:left;width:100%;margin:7px 0}
+#conflicts,.issue.conflicts{--accent:#a3323b;--tint:#fff1f1}
+#review,.issue.unresolved{--accent:#85520c;--tint:#fff7e6}
+#conflicts:not(:disabled),#review:not(:disabled){color:var(--accent);background:var(--tint);font-weight:600}
+nav button:disabled{cursor:default;color:#8595a0;background:#f8fafb}
+.issue{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--tint);border-radius:5px}
+.issue .group{color:var(--accent);font-weight:600;background:none;border:0;padding:0;text-align:left;width:100%;white-space:normal}
+.issue .group:hover,.issue .group:focus-visible{text-decoration:underline}
+.issue .refs{display:flex;flex-wrap:wrap;gap:5px}
+.issue .refs button{padding:2px 8px;font-size:13px}
+footer{border-top:1px solid #dae4ea;background:white;padding:10px 22px;gap:16px;flex-wrap:wrap;color:#50697c;font-size:12px}
+footer span:last-child{margin-left:auto}i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+@media(max-width:760px){header,nav,footer{padding:8px 10px;gap:6px}#stats,#query{margin-left:0}#query{width:155px}footer span:last-child{display:none}header h1{font-size:15px}.tools{left:6px;bottom:6px}}
+</style>
+<header><strong>DBEVIDENCE</strong> / <h1 id="case"></h1><div id="stats"></div></header>
+<nav><div id="tabs"></div><input id="query" type="search" placeholder="查找节点、来源或内容" aria-label="搜索节点"><button id="conflicts"></button><button id="review"></button></nav>
+<main>
+<svg id="canvas" aria-label="可缩放、拖动的完整证据关系图">
+<defs>
+<marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#91a7b6" d="M0,0 L10,5 L0,10Z"/></marker>
+<marker id="hot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path fill="#007f6a" d="M0,0 L10,5 L0,10Z"/></marker>
+</defs>
+<g id="scene"><g id="edges"></g><g id="vertices"></g></g>
+</svg>
+<div class="tools"><button id="minus" aria-label="缩小">−</button><span id="scale"></span><button id="plus" aria-label="放大">＋</button><button id="fit">适应全图</button><button id="labels" aria-pressed="false">关系名</button></div>
+<aside id="panel" hidden><button id="close" aria-label="关闭详情">×</button><div id="detail"></div></aside>
+</main>
+<footer id="legend"></footer>
+<script id="data" type="application/json">__GRAPH_DATA__</script>
+<script>
+const $=id=>document.getElementById(id)
+const data=JSON.parse($('data').textContent), local=data.source_graphs
+const graphs={全部:data.graph,...local}, canvas=$('canvas')
+const groups=[
+  ['漏洞与原理','#315aa6',['Vulnerability','Mechanism']],
+  ['资产与版本','#087d71',['Asset','Version','Applicability']],
+  ['环境与配置','#8b59b3',['Environment','Configuration','InitialState']],
+  ['文献材料','#ae6c0b',['PoC','Procedure']],
+  ['影响与观测','#c64f4f',['ExpectedResult','ObservedResult']],
+  ['修复与评级','#477389',['Remediation','Severity']]
+]
+function add(parent,tag,text=''){
+  const el=document.createElement(tag)
+  el.textContent=text; parent.append(el); return el
+}
+function svg(parent,tag,attrs,text=''){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag)
+  for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v)
+  el.textContent=text; parent.append(el); return el
+}
+for(const [name,color] of groups){
+  const label=add($('legend'),'span')
+  add(label,'i').style.background=color
+  label.append(name)
+}
+add($('legend'),'span','滚轮缩放 · 拖动节点或空白处 · 点击查看证据')
+$('case').textContent=data.case+'  证据图'
+document.title=data.case+' · DBEvidence'
+let mode,graph,nodes,edges,byId,zoom=1,tx=0,ty=0,drag=null
+const tabs=new Map()
+for(const key of Object.keys(graphs)){
+  const button=add($('tabs'),'button',key==='全部'?'完整图':key)
+  button.onclick=()=>display(key)
+  tabs.set(key,button)
+}
+// 固定起点的力导向布局。只移动图形，不猜测关系或合并节点。
+function layout(){
+  const count=nodes.length
+  const ratio=Math.max(.85,Math.min(2,canvas.clientWidth/canvas.clientHeight))
+  nodes.forEach((n,i)=>{
+    const a=i*2.4, r=92*Math.sqrt(i+1)
+    n.x=Math.cos(a)*r; n.y=Math.sin(a)*r; n.dx=n.dy=0
+  })
+  const rounds=Math.max(60,Math.min(330,Math.floor(30000/Math.max(count,1))))
+  for(let step=0;step<rounds;step++){
+    const limit=24*(1-step/rounds)+.2
+    for(const n of nodes){n.dx=-n.x*.022/ratio;n.dy=-n.y*.022*ratio}
+    for(let i=0;i<count;i++) for(let j=0;j<i;j++){
+      const a=nodes[i],b=nodes[j],x=a.x-b.x,y=a.y-b.y
+      const d=Math.hypot(x,y)||1, f=9500/(d*d)
+      a.dx+=x*f; a.dy+=y*f; b.dx-=x*f; b.dy-=y*f
+    }
+    for(const {a,b} of edges){
+      const x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y)||1,f=.24*(d-132)/d
+      a.dx+=x*f;a.dy+=y*f;b.dx-=x*f;b.dy-=y*f
+    }
+    for(const n of nodes){
+      const f=Math.min(.45,limit/(Math.hypot(n.dx,n.dy)||1))
+      n.x+=n.dx*f;n.y+=n.dy*f
+    }
+  }
+  // 让布局适应画布宽高比，视图缩放时保持文字和节点的比例。
+  const height=Math.max(370,Math.sqrt(count)*122)
+  for(const [axis,span] of [['x',height*ratio],['y',height]]){
+    const values=nodes.map(n=>n[axis]), low=Math.min(...values), high=Math.max(...values)
+    for(const n of nodes)n[axis]=(n[axis]-(low+high)/2)*span/Math.max(180,high-low)
+  }
+  // 为短标签留空，避免同一排相互遮挡。
+  for(let pass=0;pass<32;pass++) for(let i=0;i<count;i++) for(let j=0;j<i;j++){
+    const a=nodes[i],b=nodes[j],x=a.x-b.x,y=a.y-b.y
+    const w=(a.width+b.width)/2+12-Math.abs(x), h=93-Math.abs(y)
+    if(w<=0||h<=0) continue
+    if(w<h){const dx=(x>=0?1:-1)*w/2;a.x+=dx;b.x-=dx}
+    else{const dy=(y>=0?1:-1)*h/2;a.y+=dy;b.y-=dy}
+  }
+}
+function paint(){
+  for(const n of nodes)n.el.setAttribute('transform','translate('+n.x+' '+n.y+')')
+  for(const e of edges){
+    const {a,b}=e, dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1
+    const mx=(a.x+b.x)/2-dy/d*e.bend, my=(a.y+b.y)/2+dx/d*e.bend
+    const s=Math.atan2(my-a.y,mx-a.x),t=Math.atan2(my-b.y,mx-b.x)
+    const path=a===b?'M'+a.x+' '+(a.y-20)+' c-55 -54 60 -54 15 4':
+      'M'+(a.x+Math.cos(s)*(a.r+1))+' '+(a.y+Math.sin(s)*(a.r+1))+
+      ' Q'+mx+' '+my+' '+(b.x+Math.cos(t)*(b.r+4))+' '+(b.y+Math.sin(t)*(b.r+4))
+    e.wire.setAttribute('d',path);e.hit.setAttribute('d',path)
+    e.label.setAttribute('x',(a.x+b.x+2*mx)/4);e.label.setAttribute('y',(a.y+b.y+2*my)/4-5)
+  }
+}
+function transform(){
+  $('scene').setAttribute('transform','translate('+tx+' '+ty+') scale('+zoom+')')
+  $('scale').textContent=Math.round(zoom*100)+'%'
+}
+function fit(){
+  if(!nodes?.length)return
+  const left=Math.min(...nodes.map(n=>n.x-n.width/2))-24,right=Math.max(...nodes.map(n=>n.x+n.width/2))+24
+  const top=Math.min(...nodes.map(n=>n.y-n.r))-24,bottom=Math.max(...nodes.map(n=>n.y+n.r))+45
+  const w=canvas.clientWidth,h=canvas.clientHeight-46
+  zoom=Math.min(1.34,w/(right-left),h/(bottom-top))
+  tx=(w-(left+right)*zoom)/2;ty=(h-(top+bottom)*zoom)/2;transform()
+}
+function scale(f,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
+  const next=Math.max(.05,Math.min(5,zoom*f))
+  tx=x-(x-tx)*next/zoom;ty=y-(y-ty)*next/zoom;zoom=next;transform()
+}
+function highlight(chosen,focus=null){
+  for(const n of nodes){
+    n.el.classList.toggle('selected',focus===n)
+    n.el.classList.toggle('faded',!!chosen&&!chosen.has(n))
+  }
+  for(const e of edges){
+    const hit=chosen&&chosen.has(e.a)&&chosen.has(e.b)&&(!focus||focus===e.a||focus===e.b)
+    e.el.classList.toggle('selected',!!hit)
+    e.el.classList.toggle('faded',!!chosen&&!hit)
+  }
+}
+function closeDetail(){
+  $('panel').hidden=true;$('query').value='';highlight(null)
+}
+function panel(title,sub){
+  $('panel').hidden=false;$('panel').scrollTop=0
+  const d=$('detail');d.replaceChildren()
+  add(d,'small',sub);add(d,'h2',title);return d
+}
+const reviews=[
+  {key:'conflicts',label:'冲突',button:$('conflicts')},
+  {key:'unresolved',label:'待核实',button:$('review')}
+]
+function showIssues(d,kind,member){
+  const items=graph[kind.key]||[]
+  items.forEach((item,i)=>{
+    if(typeof item==='string'){
+      if(!member)add(d,'p',(i+1)+'. '+item)
+      return
+    }
+    if(member&&!item.nodes.includes(member.id))return
+    const card=add(d,'div')
+    card.className='issue '+kind.key
+    const group=add(card,'button',kind.label+' '+(i+1)+' · 高亮 '+item.nodes.length+' 个节点')
+    group.className='group'
+    group.onclick=()=>highlight(new Set(item.nodes.map(id=>byId.get(id))))
+    add(card,'p',item.reason)
+    const refs=add(card,'div')
+    refs.className='refs'
+    for(const id of item.nodes){
+      const n=byId.get(id)
+      const b=add(refs,'button',id+' · '+n.role)
+      b.title=n.value
+      b.onclick=()=>showNode(n)
+    }
+  })
+}
+for(const kind of reviews){
+  kind.button.onclick=()=>{
+    closeDetail()
+    const d=panel(kind.label,mode==='全部'?'完整图 · 一致性分析':mode+' 子图')
+    if(kind.key==='unresolved'&&graph.unmapped_members?.length)
+      add(d,'p','未映射的来源节点　'+graph.unmapped_members.join('、'))
+    showIssues(d,kind)
+  }
+}
+function showNode(n){
+  const near=new Set([n])
+  for(const e of edges)if(e.a===n||e.b===n){near.add(e.a);near.add(e.b)}
+  highlight(near,n)
+  const d=panel(n.role,n.id+' · '+n.type)
+  add(d,'p',n.value)
+  for(const kind of reviews)showIssues(d,kind,n)
+  if(mode==='全部'){
+    add(d,'h3','对应的子图节点')
+    for(const member of graph.mapping[n.id]){
+      const [key,id]=member.split('.')
+      const orig=local[key].nodes.find(x=>x.id===id)
+      const b=add(d,'button',member+' · '+orig.role)
+      b.className='jump';b.onclick=()=>{display(key);if(byId.has(id))showNode(byId.get(id))}
+    }
+  }
+  for(const key of n.sources){
+    const ref=add(d,'details')
+    const {overview,details}=data.knowledge[key]
+    add(ref,'summary',key+'　来源概述与摘录 · '+(data.files[key]||''))
+    add(ref,'p',overview)
+    if(typeof details==='string'){
+      add(ref,'p',details)
+    }else{
+      for(const [field,label] of Object.entries(data.knowledge_fields)){
+        const excerpts=details[field]
+        if(!excerpts?.length)continue
+        add(ref,'small',label)
+        for(const text of Array.isArray(excerpts)?excerpts:[excerpts])add(ref,'p',text)
+      }
+    }
+    add(ref,'a','查看归档原文 ↗').href='./'+data.files[key]
+  }
+}
+function showEdge(e){
+  highlight(new Set([e.a,e.b]))
+  const d=panel(e.a.name+' → '+e.b.name,e.a.id+' → '+e.b.id+' · '+e.type)
+  if(e.description)add(d,'p',e.description)
+  for(const n of [e.a,e.b]){
+    const b=add(d,'button',n.id+' · '+n.name)
+    b.className='jump';b.onclick=()=>showNode(n)
+  }
+}
+function display(key){
+  mode=key;graph=graphs[key]
+  for(const [k,b] of tabs)b.setAttribute('aria-pressed',String(k===key))
+  $('vertices').replaceChildren();$('edges').replaceChildren()
+  nodes=graph.nodes.map(n=>({...n,name:n.value,degree:0}))
+  byId=new Map(nodes.map(n=>[n.id,n]))
+  const lanes=new Map()
+  edges=graph.relations.map(r=>{
+    const a=byId.get(r.source), b=byId.get(r.target)
+    a.degree++;b.degree++
+    const pair=[a.id,b.id].sort().join('|')
+    const index=lanes.get(pair)||0;lanes.set(pair,index+1)
+    const bend=(a.id<b.id?1:-1)*(index%2?-1:1)*(12+28*Math.ceil(index/2))
+    const el=svg($('edges'),'g',{class:'edge'})
+    const hit=svg(el,'path',{fill:'none',stroke:'transparent','stroke-width':15})
+    const wire=svg(el,'path',{class:'wire'})
+    const label=svg(el,'text',{'text-anchor':'middle',class:'edgeLabel'},r.type)
+    svg(el,'title',{},r.source+' → '+r.target+'  '+r.type+(r.description?' · '+r.description:''))
+    const e={...r,a,b,el,hit,wire,bend,label}
+    el.onclick=()=>showEdge(e)
+    return e
+  })
+  for(const n of nodes){
+    const color=groups.find(g=>g[2].includes(n.type))?.[1]||'#586a7a'
+    const g=n.el=svg($('vertices'),'g',{class:'node',tabindex:0,role:'button','aria-label':n.name})
+    n.r=19+Math.min(12,Math.sqrt(n.degree)*3.6)
+    svg(g,'title',{},n.id+' · '+n.name+' · '+n.sources.join('、'))
+    svg(g,'circle',{r:n.r,fill:color,stroke:'white','stroke-width':2})
+    svg(g,'text',{y:5,fill:'white','font-size':14,'font-weight':600,'text-anchor':'middle'},n.id)
+    const text=svg(g,'text',{y:n.r+17,class:'name','font-size':15,'text-anchor':'middle'},
+      n.name.length>15?n.name.slice(0,14)+'…':n.name)
+    n.width=Math.max(72,text.getComputedTextLength()+6)
+    g.onpointerdown=event=>begin(event,n)
+    g.onkeydown=event=>{if(event.key==='Enter')showNode(n)}
+  }
+  $('stats').textContent=(key==='全部'?Object.keys(local).length+' 份证据':key+' 子图')+'　 /　'+nodes.length+' 个节点　 /　'+edges.length+' 条关系'
+  for(const kind of reviews){
+    const count=graph[kind.key]?.length||0
+    kind.button.textContent=kind.label+' '+count
+    kind.button.hidden=kind.key==='conflicts'&&!graph.conflicts
+    kind.button.disabled=!count&&!(kind.key==='unresolved'&&graph.unmapped_members?.length)
+  }
+  closeDetail();layout();paint();fit();toggleLabels(false)
+}
+function begin(event,n){
+  event.stopPropagation()
+  drag={n,x:event.clientX,y:event.clientY,ox:n?n.x:tx,oy:n?n.y:ty,moved:false}
+  canvas.setPointerCapture(event.pointerId)
+}
+canvas.onpointerdown=event=>{if(!event.target.closest('.edge'))begin(event,null)}
+canvas.onpointermove=event=>{
+  if(!drag)return
+  const dx=event.clientX-drag.x,dy=event.clientY-drag.y
+  if(Math.hypot(dx,dy)>3)drag.moved=true
+  if(!drag.moved)return
+  if(drag.n){drag.n.x=drag.ox+dx/zoom;drag.n.y=drag.oy+dy/zoom;paint()}
+  else{tx=drag.ox+dx;ty=drag.oy+dy;transform()}
+}
+canvas.onpointerup=()=>{
+  if(drag&&!drag.moved)drag.n?showNode(drag.n):closeDetail()
+  drag=null
+}
+canvas.onpointercancel=()=>drag=null
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault()
+  const box=canvas.getBoundingClientRect()
+  scale(Math.exp(-e.deltaY*.0014),e.clientX-box.left,e.clientY-box.top)
+},{passive:false})
+function toggleLabels(on){
+  $('labels').setAttribute('aria-pressed',String(on))
+  for(const e of edges)e.label.style.display=on?'':'none'
+}
+$('labels').onclick=()=>toggleLabels($('labels').getAttribute('aria-pressed')!=='true')
+$('plus').onclick=()=>scale(1.25);$('minus').onclick=()=>scale(.8)
+$('close').onclick=closeDetail;$('fit').onclick=()=>{closeDetail();fit()}
+$('query').oninput=()=>{
+  const q=$('query').value.trim().toLowerCase()
+  $('panel').hidden=true
+  highlight(q?new Set(nodes.filter(n=>[n.id,n.name,n.role,n.type,...n.sources].join(' ').toLowerCase().includes(q))):null)
+}
+window.onresize=fit
+window.onkeydown=e=>{if(e.key==='Escape') closeDetail()}
+function openNode(){
+  display('全部')
+  const target=byId.get(location.hash.slice(1))
+  if(target)showNode(target)
+}
+window.onhashchange=openNode
+openNode()
+</script>
+</html>

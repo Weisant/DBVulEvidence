@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>DBEvidence · 复现画像</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f7;color:#193442;font:15px/1.7 "Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+header{background:#132f40;color:#fff}
+nav,main{width:min(960px,93%);margin:auto}
+nav,#files{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+nav{gap:20px;padding:15px 0;font-size:13px}
+nav b{font-size:15px;letter-spacing:1px;color:#92e4c9;margin-right:auto}
+a{color:#116b63;text-decoration:none}
+a:hover{text-decoration:underline}
+nav a{color:#edf5f6}
+main{padding:28px 0 72px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3vw,34px);line-height:1.4}
+h2{font-size:17px;margin:25px 0 8px}
+#intro{padding:20px 24px;background:#183e50;color:white;border-radius:12px}
+#intro h1{color:#99e1cb}
+#intro p{color:#deecf1;margin-top:8px;white-space:pre-wrap}
+section{background:white;border:1px solid #dce5e8;border-radius:10px;padding:0 20px}
+ul{margin:0;padding-left:1.3em}
+li{padding:11px 0;white-space:pre-wrap}
+li::marker{color:#116b63}
+li+li{border-top:1px solid #edf0f1}
+#files{gap:20px;padding:14px 20px}
+@media(max-width:680px){nav{gap:10px}section{padding:0 14px}#intro{padding:16px}}
+@media print{header{display:none}main{width:100%}li{break-inside:avoid}#intro,#intro h1,#intro p{color:#123}}
+</style>
+</head>
+<body>
+<header><nav><b>DBEvidence</b><a href="evidence_graph.html">证据图 ↗</a><a href="profile.json">画像 JSON</a><a href="#files">归档原文</a></nav></header>
+<main><div id="intro"></div></main>
+<script>
+const {case:caseId,overview,details,labels,files}=__PROFILE_DATA__
+const main=document.querySelector("main"), intro=document.getElementById("intro")
+function el(parent,tag,text=""){
+  const node=document.createElement(tag)
+  node.textContent=text
+  parent.append(node)
+  return node
+}
+document.title=caseId+" · 复现画像"
+el(intro,"h1",caseId)
+el(intro,"p",overview)
+for(const [key,title] of Object.entries(labels)){
+  const items=details[key]
+  if(!items?.length)continue
+  el(main,"h2",title)
+  const list=el(el(main,"section"),"ul")
+  for(const item of items)el(list,"li",item)
+}
+el(main,"h2","归档原文")
+const archive=el(main,"section")
+archive.id="files"
+for(const [id,path] of Object.entries(files))el(archive,"a",id+" ↗").href="./"+path
+</script>
+</body>
+</html>

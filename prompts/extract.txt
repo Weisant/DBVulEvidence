@@ -1,0 +1,4 @@
+按给定字段表和资料侧重点提取原文直接支持的事实，每项只含一个命题。输出 {"claims":[{"field":"base_environment","key":"product","value":"DemoDB","role":"fact","quote":"逐字原文"}]}。无可用证据时返回空数组。
+field 只能取输入 fields 中的名称。base_environment 使用 product、affected_version（仅当能明确转为 >=1.0,<=1.2 这样的区间时转化）、tested_version、fixed_version，分别保留版本角色。可附 product 和 branch 表示适用范围。
+configuration 使用参数名作 key，role 为 observed（测试使用）、allowed（合法值列表）、required（原文明确的必要条件）或 introduced（引入版本）。开关用 JSON 布尔值，限定版本写 version，作用域写 scope。观察值不得推断为必要条件。
+其他字段用简短名称作 key。步骤只记已有记录的阶段名称或索引，不摘录操作内容。after 为在先步骤 key 列表，depends_on 为被依赖项 key 列表。只保留原文明确的依赖。quote 必须是可定位的短原文。

@@ -1,0 +1,1 @@
+根据局部候选事实、引用及规则结果判断是否存在语义歧义。输出 {"decisions":[{"id":"C1","status":"pending","reason":"简述原文依据"}]}。status 只允许 valid、invalid 或 pending。valid 仅表示原文支持该角色，不得把观察事实提升为必要条件。无充分证据时保留 pending。仅处理当前组内的记录。
